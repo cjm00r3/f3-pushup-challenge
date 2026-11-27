@@ -714,7 +714,7 @@
   function fullResync() { Object.keys(L).forEach((k) => { D[k] = true; }); D[today()] = true; save(); syncNow(); }
   function renderSyncPill() {
     const p = $('#syncPill'); if (!p) return;
-    const map = { off: ['Sync: not configured', ''], idle: ['Sync: ready', ''], ok: ['Synced', 'ok'], err: ['Sync failed · will retry', 'bad'], busy: ['Syncing…', 'warn'], noname: ['Set your F3 name to join', 'warn'] };
+    const map = { off: ['Sync: not configured', ''], idle: ['Sync: ready', ''], ok: ['Synced', 'ok'], err: ['Board offline · will retry', 'bad'], busy: ['Syncing…', 'warn'], noname: ['Set your F3 name to join', 'warn'] };
     const [t, c] = map[syncState] || map.idle; p.textContent = t; p.className = 'pill syncpill ' + c;
   }
   async function syncNow() {
@@ -745,7 +745,13 @@
     if (!boardCache || force) {
       msg.textContent = msg.textContent || 'Loading…';
       const { data, error } = await sb.from('f3_board').select('*').order('total', { ascending: false }).limit(5000);
-      if (error) { msg.textContent = 'Could not load the board: ' + error.message; return; }
+      if (error) {
+        console.warn('board load failed', error);
+        syncState = 'err'; renderSyncPill();
+        msg.innerHTML = '<b>The PAX board is temporarily unavailable.</b><br>Your pushups are saved on this phone and will post to the board automatically when it is back. Keep logging.';
+        list.innerHTML = ''; ['#bGroupTotal', '#bMen', '#bToday', '#bOnPace'].forEach((s) => { $(s).textContent = '—'; });
+        return;
+      }
       boardCache = data || []; if (msg.textContent === 'Loading…') msg.textContent = '';
     }
     const rk = (s) => String(s || '').trim().toLowerCase();
